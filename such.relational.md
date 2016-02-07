@@ -115,9 +115,21 @@ user=> (def bottom [ {"id" 1, "data" "bottom1", "other_stuff" 5}
                      {"id" 2, "data" "bottom2", "other_stuff" 455}])
 ```
 
-We also have the usual sort of one-to-one index on `bottom`:
+We also have the usual sort of one-to-one indexes, all the way down:
 
 ```clojure
-user=> (def bottom-index (one-to-one-index-on middle "id"))
+user=> (def index:top (one-to-one-index-on top "id"))
+user=> (def index:middle (one-to-one-index-on middle "id"))
+user=> (def index:bottom (one-to-one-index-on bottom "id"))
 ```
 
+It turns out that we don't actually care much about the top or middle tiers. We just want to be able to get quickly from a particular `top` id to the corresponding `bottom` element. We can do that with a *combined index* that traces the path to follow.
+
+```clojure
+user=> (def index:bottom-by-top-id 
+            (combined-index-on index:top                  ; starting here
+                               "middle_id" index:middle   ; follow this foreign key through an index
+                               "bottom_id" index:bottom)) ; and repeat, arriving at the bottom.
+user=> (index-select 1 :using index:bottom-by-top-id)
+{"id" 1, "data" "bottom1", "other_stuff" 5}
+```
