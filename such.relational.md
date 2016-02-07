@@ -133,3 +133,5 @@ user=> (def index:bottom-by-top-id
 user=> (index-select 1 :using index:bottom-by-top-id)
 {"id" 1, "data" "bottom1", "other_stuff" 5}
 ```
+
+You can use `extend-map` with this kind of index. (There is also a `select-along-path` in the source, but it doesn't yet work with compound keys, and it's not clear it's useful anyway.)
