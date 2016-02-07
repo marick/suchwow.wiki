@@ -11,7 +11,7 @@ a join).
 
 We'll begin with the type of index almost every RDBMS table gets: one that lets you look up a record by a unique id (a primary key).
 
-## Simple indexes with `one-to-one-index-on` select single rows
+## `one-to-one-index-on`
 
 Consider a table `top`, with fields like this:
 
@@ -46,7 +46,7 @@ user=> (index-select [1 1] :using top-index)
 {"id" 1, "middle_id" 1, "data" "top1"}
 ```
 
-### options for `index-select`
+#### options for `index-select`
 
 The `:keys` index turns `index-select` from an SQL `SELECT *`-equivalent into one that names which keys to include:
 
@@ -69,7 +69,7 @@ user=> (index-select [1 1] :using top-index :keys ["data"] :prefix :top-)
 
 Notice the prefix conforms to the type (keyword or string) of the table's key. Prefixes are mainly useful when doing join-type operations.
 
-### Extending a map via an index (a hierarchically-flavored join)
+#### Extending a map via an index (a hierarchically-flavored join)
 
 Sometimes it's the case that you possess a map and you want to merge another map into it, where the second map is identified by a foreign key in the first. Let's use `top` and `middle` as examples:
 
@@ -107,7 +107,7 @@ user=> (extend-map one-top :via "middle_id"       ; use this foreign key
 
 (Without the prefix the `middle` version of `"data"` would override the `top` version, as is usual with map merges.)
 
-### Combining indexes to speedily reach deeply into an implicit hierarchy
+#### Combining indexes to speedily reach deeply into an implicit hierarchy
 
 Consider now another level of nesting. `middle` elements have foreign keys into `bottom` elements:
 
@@ -138,3 +138,33 @@ user=> (index-select 1 :using index:bottom-by-top-id)
 ```
 
 You can use `extend-map` with this kind of index. (There is also a `select-along-path` in the source, but it doesn't yet work with compound keys, and it's not clear it's useful anyway.)
+
+## `one-to-many-index-on`
+
+These indexes are used for frequent searches that are expected to return many values. For example, suppose we often will want to pick people out by age:
+
+```clojure
+user=> (def people [{:age 56 :name "Brian"} {:age 20 :name "Paul"} {:age 56, :name "Other"}])
+```
+
+Because there are many people with a given age, we use a many-to-many index:
+
+```clojure
+user=> (def index:people-by-age (one-to-many-index-on people :age))
+```
+
+Because the index is many-to-one `index-select` will return a collection, not a single element:
+
+```clojure
+user=> (index-select 56 :using index:people-by-age)
+#{{:age 56, :name "Brian"} {:age 56, :name "Other"}}
+```
+
+As with one-to-one indexes, you can give a compound key:
+
+```clojure
+user=> (def index:people-by-age (one-to-many-index-on people [:age :name]))
+user=> (index-select [56 "Other"] :using index:people-by-age)
+#{{:age 56, :name "Other"}}
+```
+
