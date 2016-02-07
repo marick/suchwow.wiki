@@ -168,3 +168,22 @@ user=> (index-select [56 "Other"] :using index:people-by-age)
 #{{:age 56, :name "Other"}}
 ```
 
+#### Extending maps through one-to-many keys
+
+Let's suppose you have a [diabolical plan](http://slack.com) to destroy the productivity of corporations by encouraging employees to constantly attend to [phatic](https://www.wordnik.com/words/phatic) interruptions and make phatic replies. Your RDBMS has `channels`. Each channel has many `members`. When read into memory, the tables look like this:
+
+```clojure
+(def channels [{:id 1, :name "business critical"} 
+               {:id 2, :name "jokes"} 
+               {:id 3, :name "pets"} 
+               {:id 4, :name "slagging competitors"} 
+               {:id 5, :name "which editor is best"}])
+
+(def membership [{:id 1 :userid 1 :channel 2}
+                 {:id 2 :userid 1 :channel 3}
+                 {:id 3 :userid 1 :channel 5}
+                 {:id 4 :userid 2 :channel 5}
+                 {:id 5 :userid 3 :channel 5}
+                 {:id 6 :userid 4 :channel 5}
+                 {:id 7 :userid 5 :channel 5}])
+```
