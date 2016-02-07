@@ -1,3 +1,6 @@
+*This experimental library will be available in V. 5*
+
+
 If you work with sequences of maps of the sort gotten by slurping up relational database tables or CVS files, `such.relational` provides functions that let you precalculate join-like behavior for one-to-one and one-to-many
 relationships.
 
