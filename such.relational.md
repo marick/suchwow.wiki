@@ -6,7 +6,9 @@ you use often - as you would with relational database tables - and
 use them to follow foreign keys and merge the results (approximating
 a join).
 
-### Simple indexes with `one-to-one-index-on` select single rows
+We'll begin with the type of index almost every RDBMS table gets: one that lets you look up a record by a unique id (a primary key).
+
+## Simple indexes with `one-to-one-index-on` select single rows
 
 Consider a table `top`, with fields like this:
 
@@ -64,22 +66,58 @@ user=> (index-select [1 1] :using top-index :keys ["data"] :prefix :top-)
 
 Notice the prefix conforms to the type (keyword or string) of the table's key. Prefixes are mainly useful when doing join-type operations.
 
-### Extending a map (a hierarchically-biased join)
+### Extending a map via an index (a hierarchically-flavored join)
 
 Sometimes it's the case that you possess a map and you want to merge another map into it, where the second map is identified by a foreign key in the first. Let's use `top` and `middle` as examples:
 
 ```clojure
 user=> (def top [ {"id" 1, "middle_id" 1, "data" "top1"}
                   {"id" 2, "middle_id" 2, "data" "top2"} ])
+user=> (def middle [ {"id" 1, "data" "middle1", "other_stuff" 3}
+                     {"id" 2, "data" "middle2", "other_stuff" 5} ])
 ```
 
-
-
-
-The `middle_id` is a foreign key that represents a "containment" or one-to-one relationship between `top` and a `middle` table that looks like this:
+We'll make a simple `id` index on each of them:
 
 ```clojure
-(def middle [ {"id" 1, "bottom_id" 1, "middle_data" "middle1"}
-              {"id" 2, "middle_id" 2, "middle_data" "middle2"} ])
+user=> (def top-index (one-to-one-index-on top "id"))
+user=> (def middle-index (one-to-one-index-on middle "id"))
+```
+
+Now let's fetch a "top":
+
+```clojure
+user=> (def one-top (index-select 1 :using top-index))
+user=> one-top
+{"id" 1, "middle_id" 1, "data" "top1"}
+```
+
+How could we find the corresponding "middle"? We could use the foreign-key `"middle_id"` to look in the `middle-index`. That would be done like this:
+
+```clojure
+user=> (extend-map one-top :via "middle_id"       ; use this foreign key
+                           :using middle-index    ; which matches the primary key in this index
+                           :keys ["data"]         ; we don't want to merge all the keys
+                           :prefix :middle_)      ; do some renaming to avoid conflict: both tables have "data"
+{"id" 1, "middle_id" 1, "data" "top1", "middle_data" "middle1"}
+```
+
+(Without the prefix the `middle` version of `"data"` would override the `top` version, as is usual with map merges.)
+
+### Combining indexes to speedily reach deeply into an implicit hierarchy
+
+Consider now another level of nesting. `middle` elements have foreign keys into `bottom` elements:
+
+```clojure
+user=> (def middle [ {"id" 1, "bottom_id" 1, "data" "middle1", "other_stuff" 3}
+                     {"id" 2, "bottom_id" 2, "data" "middle2", "other_stuff" 5} ])
+user=> (def bottom [ {"id" 1, "data" "bottom1", "other_stuff" 5} 
+                     {"id" 2, "data" "bottom2", "other_stuff" 455}])
+```
+
+We also have the usual sort of one-to-one index on `bottom`:
+
+```clojure
+user=> (def bottom-index (one-to-one-index-on middle "id"))
 ```
 
