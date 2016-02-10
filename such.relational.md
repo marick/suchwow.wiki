@@ -170,7 +170,7 @@ user=> (index-select [56 "Other"] :using index:people-by-age)
 
 #### Extending maps through one-to-many keys
 
-Let's suppose you have a [diabolical plan](http://slack.com) to destroy the productivity of corporations by encouraging employees to constantly attend to [phatic](https://www.wordnik.com/words/phatic) interruptions and make phatic replies. Your RDBMS has `channels`. Each channel has many `members`. When read into memory, the tables look like this:
+Let's suppose you have a [diabolical plan](http://slack.com) to destroy the productivity of corporations by encouraging employees to constantly attend to [phatic](https://www.wordnik.com/words/phatic) interruptions and make phatic replies. Your database has `channels`. Each channel has many `members`. When read into memory, the tables look like this:
 
 ```clojure
 (def channels [{:id 1, :name "business critical"} 
@@ -187,3 +187,104 @@ Let's suppose you have a [diabolical plan](http://slack.com) to destroy the prod
                  {:id 6 :userid 4 :channel 5}
                  {:id 7 :userid 5 :channel 5}])
 ```
+
+Suppose you want to ask "which users are in channel 5". You could do that with this index:
+
+```clojure
+user=> (def index:channel-userids (one-to-many-index-on membership [:channel]))
+```
+A query might look like this:
+
+```clojure
+user=> (map :userid (index-select 5 :using index:channel-userids))
+(2 1 5 4 3)
+```
+
+Now, suppose we have a map describing a channel, and we want to add on the userids of the channel members. Let's first grab the channel via an index:
+
+```clojure
+user=> (def index:channels (one-to-one-index-on channels [:id]))
+user=> (def editor-channel (index-select 5 :using index:channels))
+user=> editor-channel
+{:id 5, :name "which editor is best"}
+```
+
+From this, we want to add a key that collects the appropriate membership maps. As a first approximation, let's suppose the result will look like this:
+
+```clojure
+user=> (extend-map editor-channel ...)
+{:id 5, :name "which editor is best", 
+ :userids [{:id 4, :userid 2, :channel 5} 
+           {:id 3, :userid 1, :channel 5} 
+           {:id 7, :userid 5, :channel 5} 
+           {:id 6, :userid 4, :channel 5} 
+           {:id 5, :userid 3, :channel 5}]}
+```
+
+We could get that like this:
+```clojure
+user=> (extend-map editor-channel 
+           :using index:channel-userids ; we must have an index from channel ids to memberships
+           :via :id                     ; this is the key in the map to give to the index
+           :into :userids)              ; the result is a collection, but we have to put them under one key
+```
+
+We could reduce the amount of verbiage under `:userids` with `:keys`:
+
+```clojure
+user=> (extend-map editor-channel 
+           :using index:channel-userids 
+           :via :id 
+           :into :userids 
+           :keys [:userid])            ; this is the only key we care about
+{:id 5, :name "which editor is best", 
+ :userids [{:userid 2} {:userid 1} {:userid 5} {:userid 4} {:userid 3}]}
+```
+
+That's still to verbose, so we can map down to just the ids like this:
+```clojure
+user=> (-> editor-channel 
+           (extend-map :using index:channel-userids 
+                       :via :id 
+                       :into :userids 
+                       :keys [:userid])
+           (update :userids #(map :userid %)))
+{:id 5, :name "which editor is best", :userids (2 1 5 4 3)}
+```
+
+If going from a channel to its users is a common operation, you might want to build a combined index. That could look like this:
+
+```clojure
+user=> (def index:channel->members 
+         (combined-index-on index:channels 
+                            :id            ; the link from this index to the next
+                            index:channel-userids))
+```
+
+Then selecting the userids of the channel would be:
+
+```clojure
+user=> (index-select 5 :using index:channel->members)
+#{{:id 4, :userid 2, :channel 5} 
+  {:id 3, :userid 1, :channel 5} 
+  {:id 7, :userid 5, :channel 5} 
+  {:id 6, :userid 4, :channel 5} 
+  {:id 5, :userid 3, :channel 5}}
+```
+
+That's too much unnecessary detail, so we could simplify it like this:
+
+```clojure
+user=> (map :userid (index-select 5 :using index:channel->members))
+(2 1 5 4 3)
+```
+
+*Todo: for this common case, maybe there should be an `:single-value :userid` option to `index-select`?*
+
+## A summary
+
+This library is concerned with foreign keys that connect a *source table* to a *child table*. When the source table contains a foreign key pointing to a particular record in the child table, you build a *one-to-one* index. When child table records contain foreign keys pointing to the source table, you use a *one-to-many* index from the source table to the child table.
+
+In either case, you can use `extend-map` to augment a record from the source table with one or more records from the child table.
+
+Alternately, you can construct a *combined index* by describing a path from the source table through any number of levels of either type of child tables. That index can be queried as if it were into a single table.
