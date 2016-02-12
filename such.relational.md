@@ -224,9 +224,9 @@ From this, we want to add a key that collects the appropriate membership maps. A
 We could get that like this:
 ```clojure
 user=> (extend-map editor-channel 
-           :via :id                     ; the key in the existing map to use with the index
-           :using index:channel-userids ; we must have an index from channel ids to memberships
-           :into :userids)              ; the result is a collection, but we have to put them under one key
+           :via :id                      ; the key in the existing map to use with the index
+           :into :userids                ; the result is a collection, so we have to put it under one key
+           :using index:channel-userids) ; we must have an index from the channel's ids to memberships
 ```
 
 We could reduce the amount of verbiage under `:userids` with `:keys`:
@@ -234,8 +234,8 @@ We could reduce the amount of verbiage under `:userids` with `:keys`:
 ```clojure
 user=> (extend-map editor-channel 
            :via :id 
-           :using index:channel-userids 
            :into :userids 
+           :using index:channel-userids 
            :keys [:userid])            ; this is the only key we care about
 {:id 5, :name "which editor is best", 
  :userids [{:userid 2} {:userid 1} {:userid 5} {:userid 4} {:userid 3}]}
@@ -244,15 +244,15 @@ user=> (extend-map editor-channel
 That's still too verbose, so we can map down to just the ids like this:
 ```clojure
 user=> (-> editor-channel 
-           (extend-map :using index:channel-userids 
-                       :via :id 
+           (extend-map :via :id 
                        :into :userids 
+                       :using index:channel-userids 
                        :keys [:userid])
            (update :userids #(map :userid %)))
 {:id 5, :name "which editor is best", :userids (2 1 5 4 3)}
 ```
 
-If going from a channel to its users is a common operation, you might want to build a combined index. That could look like this:
+If going from a channel to its users is a common operation, you might want to build a combined index (one that represents a path through several indexes). That could look like this:
 
 ```clojure
 user=> (def index:channel->members 
