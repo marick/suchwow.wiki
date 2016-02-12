@@ -3,7 +3,7 @@
 If you work with sequences of maps of the sort gotten by slurping up relational database tables or CVS files, `such.relational` provides functions that let you precalculate join-like behavior for one-to-one and one-to-many
 relationships.
 
-The core idea is that you create indexes for all the access patterns
+The core idea is that you create indexes for the access patterns
 you use often - as you would with relational database tables - and
 use them to follow foreign keys and merge the results (approximating
 a join).
@@ -19,7 +19,7 @@ user=> (def top [ {"id" 1, "middle_id" 1, "data" "top1"}
                   {"id" 2, "middle_id" 2, "data" "top2"} ])
 ```
 
-(The keys are more likely to be keywords; I'm using strings here to show that keywords aren't required".)
+(The keys are more likely to be keywords; I'm using strings here to show that keywords aren't required.)
 
 To do a fast lookup of `top` entries with a particular "id" value, you can construct a `one-to-one index` like this:
 
@@ -34,7 +34,7 @@ user=> (index-select 1 :using top-index)
 {"id" 1, "middle_id" 1, "data" "top1"}
 ```
 
-Note that `index-select` always returns a single entry/row for a one-to-one index.
+Note that `index-select` always returns a single map/row for a one-to-one index.
 (There will be more on `index-select` shortly.)
 
 If your table has a compound key (you want to select on multiple column values at once), you can do that:
@@ -47,7 +47,7 @@ user=> (index-select [1 1] :using top-index)
 
 #### options for `index-select`
 
-The `:keys` index turns `index-select` from an SQL `SELECT *`-equivalent into one that names which keys to include:
+The `:keys` index turns `index-select` from an equivalent to SQL's `SELECT *` into one that names which keys/columns to include:
 
 ```clojure
 user=> (index-select [1 1] :using top-index :keys ["data"])
@@ -59,12 +59,14 @@ user=> (index-select [1 1] :using top-index :keys ["data"])
 user=> (index-select [1 1] {:using top-index :keys ["data"]})
 ```
 
-You may also give a `:pre` option to rename all the returned keys with a prefix:
+You may also give a `:prefix` option to add a prefix to all returned keys:
 
 ```clojure
 user=> (index-select [1 1] :using top-index :keys ["data"] :prefix :top-)
 {"top-data" "top1"}
 ```
+
+This is useful with the `extend-map` function, explained below.
 
 Notice the prefix conforms to the type (keyword or string) of the table's key. Prefixes are mainly useful when doing join-type operations.
 
