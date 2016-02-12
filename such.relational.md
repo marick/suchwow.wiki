@@ -96,7 +96,7 @@ user=> one-top
 {"id" 1, "middle_id" 1, "data" "top1"}
 ```
 
-How could we find the corresponding "middle"? We could use the foreign-key `"middle_id"` to look in the `middle-index`. That would be done like this:
+How could we add the information from the corresponding "middle"? We could use the foreign-key `"middle_id"` to look in the `middle-index`. That would be done like this:
 
 ```clojure
 user=> (extend-map one-top :via "middle_id"       ; use this foreign key
@@ -115,7 +115,7 @@ Consider now another level of nesting. `middle` elements have foreign keys into 
 ```clojure
 user=> (def middle [ {"id" 1, "bottom_id" 1, "data" "middle1", "other_stuff" 3}
                      {"id" 2, "bottom_id" 2, "data" "middle2", "other_stuff" 5} ])
-user=> (def bottom [ {"id" 1, "data" "bottom1", "other_stuff" 5} 
+user=> (def bottom [ {"id" 1, "data" "bottom1", "other_stuff" 555} 
                      {"id" 2, "data" "bottom2", "other_stuff" 455}])
 ```
 
@@ -135,7 +135,7 @@ user=> (def index:bottom-by-top-id
                                "middle_id" index:middle   ; follow this foreign key through an index
                                "bottom_id" index:bottom)) ; and repeat, arriving at the bottom.
 user=> (index-select 1 :using index:bottom-by-top-id)
-{"id" 1, "data" "bottom1", "other_stuff" 5}
+{"id" 1, "data" "bottom1", "other_stuff" 555}
 ```
 
 You can use `extend-map` with this kind of index. (There is also a `select-along-path` in the source, but it doesn't yet work with compound keys, and it's not clear it's useful anyway.)
@@ -154,7 +154,7 @@ Because there are many people with a given age, we use a many-to-many index:
 user=> (def index:people-by-age (one-to-many-index-on people :age))
 ```
 
-Because the index is many-to-one `index-select` will return a collection, not a single element:
+Because the index is many-to-one, `index-select` will return a collection, not a single element:
 
 ```clojure
 user=> (index-select 56 :using index:people-by-age)
@@ -189,12 +189,12 @@ Let's suppose you have a [diabolical plan](http://slack.com) to destroy the prod
                  {:id 7 :userid 5 :channel 5}])
 ```
 
-Suppose you want to ask "which users are in channel 5". You could do that with this index:
+Suppose you want to ask "which users are in channel 5?" You could do that with this index:
 
 ```clojure
 user=> (def index:channel-userids (one-to-many-index-on membership [:channel]))
 ```
-A query might look like this:
+A query to see which users are in channel 5 would look like this:
 
 ```clojure
 user=> (map :userid (index-select 5 :using index:channel-userids))
@@ -213,7 +213,6 @@ user=> editor-channel
 From this, we want to add a key that collects the appropriate membership maps. As a first approximation, let's suppose the result will look like this:
 
 ```clojure
-user=> (extend-map editor-channel ...)
 {:id 5, :name "which editor is best", 
  :userids [{:id 4, :userid 2, :channel 5} 
            {:id 3, :userid 1, :channel 5} 
