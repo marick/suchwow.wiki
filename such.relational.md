@@ -224,8 +224,8 @@ From this, we want to add a key that collects the appropriate membership maps. A
 We could get that like this:
 ```clojure
 user=> (extend-map editor-channel 
+           :via :id                     ; the key in the existing map to use with the index
            :using index:channel-userids ; we must have an index from channel ids to memberships
-           :via :id                     ; this is the key in the map to give to the index
            :into :userids)              ; the result is a collection, but we have to put them under one key
 ```
 
@@ -233,15 +233,15 @@ We could reduce the amount of verbiage under `:userids` with `:keys`:
 
 ```clojure
 user=> (extend-map editor-channel 
-           :using index:channel-userids 
            :via :id 
+           :using index:channel-userids 
            :into :userids 
            :keys [:userid])            ; this is the only key we care about
 {:id 5, :name "which editor is best", 
  :userids [{:userid 2} {:userid 1} {:userid 5} {:userid 4} {:userid 3}]}
 ```
 
-That's still to verbose, so we can map down to just the ids like this:
+That's still too verbose, so we can map down to just the ids like this:
 ```clojure
 user=> (-> editor-channel 
            (extend-map :using index:channel-userids 
@@ -261,7 +261,7 @@ user=> (def index:channel->members
                             index:channel-userids))
 ```
 
-Then selecting the userids of the channel would be:
+Then selecting the users of the channel would be:
 
 ```clojure
 user=> (index-select 5 :using index:channel->members)
