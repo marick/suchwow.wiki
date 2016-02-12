@@ -283,8 +283,8 @@ user=> (map :userid (index-select 5 :using index:channel->members))
 
 ## A summary
 
-This library is concerned with foreign keys that connect a *source table* to a *child table*. When the source table contains a foreign key pointing to a particular record in the child table, you build a *one-to-one* index. When child table records contain foreign keys pointing to the source table, you use a *one-to-many* index from the source table to the child table.
+This library is concerned with foreign keys that connect a *source table* to a *child table*. When the source table contains a foreign key pointing to a particular record in the child table, you build a *one-to-one* index. When the child table contains foreign keys pointing to the source table, you use a *one-to-many* index from the source table to the child table.
 
 In either case, you can use `extend-map` to augment a record from the source table with one or more records from the child table.
 
-Alternately, you can construct a *combined index* by describing a path from the source table through any number of levels of either type of child tables. That index can be queried as if it were into a single table.
+Alternately, you can construct a *combined index* by describing a path from the source table through any number of levels of either type of child tables. That index can be queried as if it were one into a single table.
